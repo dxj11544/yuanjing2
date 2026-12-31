@@ -2497,7 +2497,30 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   font-size:13px;line-height:1.6;text-align:center;
 }
 
+
+/* 真人同席 Presence */
+.presence-card{margin:14px 0;padding:14px;border:1px solid var(--c-line-soft,#e5dccb);border-radius:18px;background:rgba(255,252,245,.72);backdrop-filter:blur(6px)}
+.presence-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.presence-title{font-weight:700}
+.presence-status{font-size:12px;opacity:.75}
+.presence-list{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.presence-person{display:flex;flex-direction:column;align-items:center;gap:4px;width:58px;text-align:center;font-size:12px}
+.presence-person .avatar{width:44px;height:44px;box-shadow:0 0 0 2px rgba(122,154,126,.35)}
+.presence-empty{font-size:13px;opacity:.75;margin-top:8px}
+.presence-note{font-size:12px;opacity:.7;margin-top:10px;line-height:1.6}
+.sim-label{margin-top:14px;font-size:12px;font-weight:700;opacity:.8}
+
+.chat-card{margin:14px 0;padding:14px;border:1px solid var(--c-line-soft,#e5dccb);border-radius:18px;background:rgba(255,252,245,.72)}
+.chat-list{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.chat-msg{display:flex;gap:8px;align-items:flex-start}
+.chat-msg .avatar{width:34px;height:34px;flex:none}
+.chat-meta{font-size:12px;opacity:.7}
+.chat-text{font-size:14px;line-height:1.5;word-break:break-word}
+.chat-form{display:flex;gap:8px}
+.chat-input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--c-line-soft,#ddd);background:#fff}
+.chat-send{padding:10px 16px;border-radius:12px;border:0;background:var(--c-primary,#7a9a7e);color:#fff}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <noscript>
@@ -2870,7 +2893,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     r_rankHeat: '按最近 7 天站内的上香、静坐、愿望、共修和公开心愿次数统计，加上寺院本身的基线。它代表这里有多热闹，不代表任何效果。',
     r_rankFulfill: '按站内标记为已达成的愿望数量统计。它只是一个数字，不说明任何寺院更灵。',
     r_room: '房间里的其他人是同一时间在静坐的人。你们不需要说话，坐完各自离开。',
-    m_room: '当前版本的共修房间由本地模拟生成同席者，不连接真实用户。',
+    m_room: '真人同席通过 Supabase Presence 实时同步；下方蒲团同席为本地模拟演示，已明确标注。',
     m_rank: '当前版本的榜单基于本机记录与固定基线计算，不代表真实全站数据。',
     m_asset: '页面插画为程序生成的示意图，非真实场所照片。',
     m_license: '背景音乐来自 Kevin MacLeod（incompetech.com），许可协议为 Creative Commons Attribution 4.0 International License。本站对音频未作实质改动，仅按页面需要调整播放音量与播放时机。',
@@ -6583,6 +6606,140 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     return draft.gender ? SY.avatar.defaultId(draft.gender) : 'lotus';
   }
 
+
+  function presenceBlock() {
+    var people = presencePeople.map(function (person) {
+      var nick = person.nick || '访客';
+      var avatar = (SY.avatar && SY.avatar.html) ? SY.avatar.html(person.avatarId || '') : '';
+      return '<div class="presence-person">' + avatar + '<span>' + U.esc(nick) + (person.isMe ? '（我）' : '') + '</span></div>';
+    }).join('');
+    var status = presenceState === 'online' ? ('真人同席 ' + presencePeople.length + ' 人') :
+      (presenceState === 'offline' ? '真人同席暂未连上' : '正在连接真人同席…');
+    var body = people ? '<div class="presence-list">' + people + '</div>' :
+      '<div class="presence-empty">' + (presenceState === 'offline' ? '后端暂时连不上，下方为模拟演示同席。' : '暂时只有你，稍等同行者。') + '</div>';
+    return '<section class="presence-card" id="presenceCard" aria-label="真人同席">' +
+      '<div class="presence-head"><span class="presence-title">真人同席</span><span class="presence-status">' + U.esc(status) + '</span></div>' +
+      body +
+      '<p class="presence-note">只同步昵称与头像标识，不传心愿内容；离开房间后自动消失。</p>' +
+      '</section><div class="sim-label">模拟演示同席（本地生成，非真人）</div>';
+  }
+  function paintPresence() {
+    var card = host && host.querySelector('#presenceCard');
+    if (!card) return;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = presenceBlock();
+    card.outerHTML = tmp.firstChild.outerHTML;
+    if (typeof paintChat === 'function') paintChat();
+  }
+  function stopPresence() {
+    if (presenceHeartbeat) { clearInterval(presenceHeartbeat); presenceHeartbeat = null; }
+    if (presenceChannel) {
+      try { presenceChannel.untrack(); } catch (e) {}
+      try { presenceChannel.unsubscribe(); } catch (e) {}
+      presenceChannel = null;
+    }
+    presencePeople = [];
+    chatMessages = [];
+  }
+  function startPresence() {
+    stopPresence();
+    presenceState = 'connecting';
+    presenceStartedAt = Date.now();
+    presenceClientId = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    if (!global.supabase || !global.supabase.createClient) { presenceState = 'offline'; paintPresence(); return; }
+    try {
+      var client = global.supabase.createClient('https://ivrkjkcpmepzobmqlkgt.supabase.co', 'sb_publishable_r0yqkWd20Yr2EJb2xoQzww_3gl01vBZ');
+      var prof = SY.store.get('profile') || {};
+      var payload = {
+        nick: (prof.nick || '访客').slice(0, 16),
+        avatarId: prof.avatarId || 'lotus',
+        room: room ? room.name : roomId,
+        started_at: new Date(presenceStartedAt).toISOString(),
+        online_at: new Date().toISOString()
+      };
+      presenceChannel = client.channel('yuanjing2-room-' + roomId, { config: { presence: { key: presenceClientId }, broadcast: { self: true } } });
+      presenceChannel.on('presence', { event: 'sync' }, function () {
+        var state = presenceChannel.presenceState();
+        var people = [];
+        Object.keys(state).forEach(function (key) {
+          (state[key] || []).forEach(function (item) {
+            people.push({ nick: item.nick, avatarId: item.avatarId, started_at: item.started_at, isMe: key === presenceClientId });
+          });
+        });
+        people.sort(function (a, b) { return String(a.started_at || '').localeCompare(String(b.started_at || '')); });
+        presencePeople = people;
+        presenceState = 'online';
+        paintPresence();
+      });
+      presenceChannel.on('broadcast', { event: 'chat' }, function (msg) {
+        var payload = msg && msg.payload;
+        if (!payload || !payload.text) return;
+        chatMessages.push(payload);
+        if (chatMessages.length > 100) chatMessages = chatMessages.slice(-100);
+        paintChat();
+      });
+      presenceChannel.subscribe(function (status) {
+        if (status === 'SUBSCRIBED') {
+          presenceChannel.track(payload);
+          presenceState = 'online';
+          paintPresence();
+          presenceHeartbeat = setInterval(function () {
+            payload.online_at = new Date().toISOString();
+            if (presenceChannel) presenceChannel.track(payload);
+          }, 30000);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          presenceState = 'offline';
+          paintPresence();
+        }
+      });
+    } catch (e) {
+      presenceState = 'offline';
+      paintPresence();
+    }
+  }
+
+
+  function chatBlock() {
+    var msgs = chatMessages.map(function (m) {
+      var avatar = (SY.avatar && SY.avatar.html) ? SY.avatar.html(m.avatarId || '') : '';
+      var time = new Date(m.ts || Date.now());
+      var hh = ('0' + time.getHours()).slice(-2) + ':' + ('0' + time.getMinutes()).slice(-2);
+      return '<div class="chat-msg">' + avatar + '<div><div class="chat-meta">' + U.esc(m.nick || '访客') + ' · ' + hh + '</div><div class="chat-text">' + U.esc(m.text || '') + '</div></div></div>';
+    }).join('');
+    return '<section class="chat-card" id="chatCard" aria-label="房间聊天">' +
+      '<div class="presence-head"><span class="presence-title">房间聊天</span><span class="presence-status">实时广播 · 不保存</span></div>' +
+      '<div class="chat-list" id="chatList">' + (msgs || '<div class="presence-empty">还没有消息，打个招呼吧。</div>') + '</div>' +
+      '<div class="chat-form"><input class="chat-input" id="chatInput" maxlength="200" placeholder="' + (presenceState === 'offline' ? '聊天暂未连上' : '说点什么…') + '" ' + (presenceState === 'offline' ? 'disabled' : '') + '><button type="button" class="chat-send" data-act="chat-send">发送</button></div>' +
+      '<p class="presence-note">聊天只在当前房间实时广播，不存历史；请文明发言。</p></section>';
+  }
+  function paintChat() {
+    var card = host && host.querySelector('#chatCard');
+    if (!card) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = chatBlock();
+    card.outerHTML = tmp.firstChild.outerHTML;
+    var list = host.querySelector('#chatList');
+    if (list) list.scrollTop = list.scrollHeight;
+  }
+  function sendChat() {
+    var input = host && host.querySelector('#chatInput');
+    if (!input) return;
+    var text = (input.value || '').trim();
+    if (!text) return;
+    if (text.length > 200) { U.toast('消息太长了，最多200字'); return; }
+    var bad = ['赌博','色情','加微信','刷单','诈骗'];
+    for (var i = 0; i < bad.length; i++) if (text.indexOf(bad[i]) >= 0) { U.toast('这条消息含敏感词，已拦截'); return; }
+    var now = Date.now();
+    if (now - lastChatAt < 1000) { U.toast('发送太快了，慢一点'); return; }
+    if (!presenceChannel || presenceState !== 'online') { U.toast('聊天暂未连上'); return; }
+    lastChatAt = now;
+    var prof = SY.store.get('profile') || {};
+    presenceChannel.send({ type: 'broadcast', event: 'chat', payload: {
+      id: presenceClientId + '-' + now, nick: (prof.nick || '访客').slice(0,16),
+      avatarId: prof.avatarId || 'lotus', text: text, ts: now
+    }});
+    input.value = '';
+  }
+
   function paint() {
     var p = SY.avatar.mine();
     mode = p.loggedIn ? 'edit' : 'enter';
@@ -6806,6 +6963,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       host = el;
       draft = null;
       paint();
+      startPresence();
       host.addEventListener('click', onClick);
       host.addEventListener('keydown', onKeyDown);
       host.addEventListener('input', onInput);
@@ -7086,6 +7244,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   }
 
   function onKey(e) {
+    if (e.key === 'Enter' && e.target && e.target.id === 'chatInput') { e.preventDefault(); sendChat(); return; }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.target.tagName === 'BUTTON') return;
     var go = e.target.closest('[data-go]');
@@ -8327,6 +8486,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       document.addEventListener('sy:theme', onThemeChange);
     },
     unmount: function () {
+      stopPresence();
       if (timer) { clearInterval(timer); timer = null; }
       if (calmTimer) { clearTimeout(calmTimer); calmTimer = null; }
       if (running) {
@@ -8364,6 +8524,14 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   var DUR_LIST = [10, 20, 30];
   var pickMin = 10;
   var panelOpen = false;
+  var presenceChannel = null;
+  var presencePeople = [];
+  var presenceState = 'connecting';
+  var presenceClientId = '';
+  var presenceStartedAt = 0;
+  var presenceHeartbeat = null;
+  var chatMessages = [];
+  var lastChatAt = 0;
 
   var bgHost = null;
   var bgLayers = [];
@@ -8598,7 +8766,9 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       toolsBlock() +
       '</div></div>' +
       calmHtml() +
+      presenceBlock() +
       seatsBlock() +
+      chatBlock() +
       '<p class="t-xs muted center room-seat-hint">' + U.esc(full ? C.k_roomFull : C.seatHint) + '</p>' +
       ctrlBlock() +
       '<p class="t-xs muted mt-4">' + U.esc(C.r_room) + '</p>' +
@@ -8707,7 +8877,8 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     var act = e.target.closest('[data-act]');
     if (!act) return;
     var a = act.getAttribute('data-act');
-    if (a === 'sit') startSit();
+    if (a === 'chat-send') sendChat();
+    else if (a === 'sit') startSit();
     else if (a === 'stop') endSit(false);
   }
 
