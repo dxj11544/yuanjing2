@@ -2519,6 +2519,21 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
 .chat-form{display:flex;gap:8px}
 .chat-input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--c-line-soft,#ddd);background:#fff}
 .chat-send{padding:10px 16px;border-radius:12px;border:0;background:var(--c-primary,#7a9a7e);color:#fff}
+
+/* ===== 本轮：蒲团恢复 / 一人静坐与共修区分 / 供奉作背景 ===== */
+.solo-hero{text-align:center;padding:18px 12px 6px}
+.solo-hero .solo-kicker{letter-spacing:.35em;font-size:12px;color:var(--c-text-3)}
+.solo-hero h2{font-size:26px;margin:6px 0 4px;font-weight:600}
+.solo-hero p{color:var(--c-text-2);font-size:13px}
+.solo-wrap{background:linear-gradient(180deg,rgba(253,251,247,.55),rgba(253,251,247,.15));border-radius:24px;padding:6px 4px 14px}
+.room-hero{border-left:4px solid var(--c-primary);padding-left:12px}
+.room-seats-card{background:rgba(253,251,247,.72);border:1px solid rgba(120,92,60,.18);border-radius:20px;padding:14px 10px 8px;margin-top:14px;backdrop-filter:blur(4px)}
+.room-seats-head{display:flex;justify-content:space-between;align-items:center;padding:0 6px 4px}
+.room-seats-head b{font-size:15px}
+.room-seats-head span{font-size:12px;color:var(--c-text-3)}
+.v2-stage.incense-stage{border-radius:0;min-height:520px}
+.v3-buddha.has-photo .v3-buddha-img{object-fit:cover;width:100%;height:100%}
+.buddha-tip{line-height:1.6}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -2663,7 +2678,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   SY.IMAGES = {
     homeDay: 'assets/images/song-dawn-mist.jpg',
     homeNight: 'assets/images/song-dusk-haze.jpg',
-    incenseDay: 'assets/images/song-eaves-light.jpg',
+    incenseDay: 'assets/images/bg-temple-dawn.jpg',
     incenseDusk: 'assets/images/song-dusk-haze.jpg',
     meditate: 'assets/images/song-zen-vase.jpg'
   };
@@ -2673,6 +2688,11 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
      全部本地素材、无外链 */
   /* 晨雾/夜空的页面底图为纯 CSS 意象，选项预览图由 assets/images/bg-*-prev.svg 提供 */
   SY.MEDITATE_BGS = [
+    {
+      id: 'temple-dawn', name: '寺院晨雾', place: '室外', desc: '清晨薄雾，青烟袅袅。',
+      bg: "url('assets/images/bg-temple-dawn.jpg')", pos: 'center 35%',
+      veil: 'rgba(253,251,247,.34)', veilDark: 'rgba(23,21,19,.42)'
+    },
     {
       id: 'zen', name: '禅房', place: '室内', desc: '一室之内，各自坐着。',
       bg: "url('assets/images/song-zen-vase.jpg')", pos: 'center center',
@@ -5397,7 +5417,11 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     { id: 'shakyamuni', name: '释迦牟尼佛', halo: '圆光背相', note: '结跏趺坐 · 触地印' },
     { id: 'amitabha', name: '阿弥陀佛', halo: '三重光轮', note: '禅定印 · 托莲台' },
     { id: 'guanyin', name: '观音菩萨', halo: '舟形背光', note: '宝冠 · 净瓶杨柳' },
-    { id: 'ksitigarbha', name: '地藏菩萨', halo: '火焰背光', note: '比丘相 · 锡杖宝珠' }
+    { id: 'ksitigarbha', name: '地藏菩萨', halo: '火焰背光', note: '比丘相 · 锡杖宝珠' },
+    { id: 'confucius', name: '孔子', halo: '圣贤像', note: '拱手而立 · 温良恭俭让' },
+    { id: 'laozi', name: '老子', halo: '圣贤像', note: '道法自然 · 上善若水' },
+    { id: 'zhuangzi', name: '庄子', halo: '圣贤像', note: '逍遥游 · 蝴蝶梦' },
+    { id: 'temple-dawn', name: '寺院晨雾', halo: '背景', note: '宋式寺院 · 清晨薄雾' }
   ];
 
   /* 受控形象配置：asset key → 受控 token 与几何参数（不直接写任意样式） */
@@ -5564,7 +5588,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   }
 
   /* 上香页背景图：内置供奉默认走统一极简 SVG；PHOTO 仅作可选资产替换入口 */
-  var PHOTO = {};
+  var PHOTO = { confucius: 'assets/images/sage-confucius.jpg', laozi: 'assets/images/sage-laozi.jpg', zhuangzi: 'assets/images/sage-zhuangzi.jpg', 'temple-dawn': 'assets/images/bg-temple-dawn.jpg' };
 
   function photoOf(b) {
     if (!b) return '';
@@ -5877,7 +5901,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       '<button type="button" class="bd-add" data-bd="add" aria-label="添加自定义供奉">' +
       U.icon('plus') + '<span>自定义供奉</span></button>';
 
-    return '<p class="buddha-tip">选一个供奉放在香炉身后；自定义供奉可以自己填名称、自己换图片。</p>' +
+    return '<p class="buddha-tip">选一幅作为上香背景：佛像、孔子、老子、庄子圣贤像或寺院晨雾，铺满整个上香界面；自定义也可以自己填名称、换图片。</p>' +
       '<div class="buddha-grid">' + builtin + custom + '</div>' +
       add +
       '<p class="bd-cap">本机已存 ' + cus.length + '/' + MAX_ITEMS + ' 个，图片合计 ' +
@@ -7454,7 +7478,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       '<button type="button" class="v2-temple" data-go="#/temples" aria-label="当前寺院，点这里换一座" style="background:none;border:none;cursor:pointer;font:inherit;color:inherit;padding:6px 10px;min-height:44px">' + U.esc(t ? t.name : '选一座寺院') + ' ›</button>' +
       buddhaHtml() +
       '<button type="button" class="v3-buddha-switch" data-act="buddha" aria-label="换一个背景">' +
-      U.icon('lotus') + '<span>供奉</span></button>' +
+      U.icon('lotus') + '<span>背景</span></button>' +
       '<div class="v3-altar">' + tableSvg() + sticksHtml() + censerHtml() + '</div>' +
       '</div></div>';
   }
@@ -7987,7 +8011,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     });
     var rooms = '';
     (SY.ROOMS || []).slice(0, 3).forEach(function (r) { rooms += roomLine(r); });
-    return calmTopHtml() +
+    return '<div class="solo-hero"><div class="solo-kicker">一 人 静 坐</div><h2>只和自己坐一会儿</h2><p>私密安静 · 单人蒲团 · 随呼吸慢慢放松</p></div>' + calmTopHtml() +
       '<div class="card v2-card">' +
       '<div class="v2-card-head"><span class="h3">坐多久</span>' +
       '<span class="t-xs muted">坐不满也没关系</span></div>' +
@@ -8021,7 +8045,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   }
 
   function sitHtml() {
-    return '<div class="v2-sit">' +
+    return '<div class="v2-sit solo-wrap"><div class="solo-hero"><div class="solo-kicker">一 人 静 坐</div><h2>此刻，只有你</h2></div>' +
       '<div class="v2-sit-tools">' +
       '<div class="v2-now-playing"><span class="v2-np-label">' + (SY.store.get('settings').musicOn ? '正在播放' : '背景音乐') + '</span>' +
       '<b id="nowTrack">' + U.esc(SY.store.get('settings').musicOn ? trackName() : '已关闭') + '</b></div>' +
@@ -8506,7 +8530,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     if (s.type === 'me') cls += ' is-me';
     else if (s.type === 'bot') cls += ' is-bot';
     else cls += ' is-empty';
-    var label = s.type === 'empty' ? '空' : (s.alias || '');
+    var label = s.type === 'empty' ? '空' : (s.type === 'bot' ? ((s.alias || '同席') + '·演示') : (s.alias || ''));
     var tip = s.type === 'empty'
       ? '空蒲团，点一下坐下'
       : (label + (s.type === 'me' ? '（我）' : '（同席）'));
@@ -8744,6 +8768,10 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       toolsBlock() +
       '</div></div>' +
       calmHtml() +
+      '<section class="room-seats-card" aria-label="共修蒲团">' +
+      '<div class="room-seats-head"><b>蒲团阵列 · 一起坐</b><span>演示同席已标注</span></div>' +
+      seatsBlock() +
+      '<p class="t-xs muted center">蒲团上的同席为本地演示；真实人数见标题旁人数。</p></section>' +
       chatBlock() +
       ctrlBlock() +
       '<p class="t-xs muted mt-4">' + U.esc(C.r_room) + '</p>' +
@@ -9142,9 +9170,10 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       '</div></div>' +
 
       '<div class="v2-field">' +
-      '<span class="v2-label">还愿形式</span>' +
-      fillHtml(fulfill) +
-      '</div>' +
+      '<label class="v2-label" for="fFulfill">还愿形式（自己写）</label>' +
+      '<input id="fFulfill" type="text" maxlength="60" class="v2-input" placeholder="比如：上一炷香、静坐一会儿、去走一走…" value="' +
+      U.esc(draft && draft.fulfillText != null ? draft.fulfillText : fulfillTextOf(w)) + '">' +
+      '<p class="t-xs muted">自由填写，想怎么还愿就怎么写。</p></div>' +
 
       '<div class="v2-switch-row">' +
       '<span class="v2-switch-text">' +
@@ -9163,6 +9192,8 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       (pickOpen ? templePanelHtml() : '');
   }
 
+  var LABEL0 = { incense: '上一炷香', meditate: '静坐一会儿', walk: '去走一走', write: '写下来', other: '其他' };
+  function fulfillTextOf(w) { if (!w) return ''; return w.fulfillText || LABEL0[w.fulfillType] || w.fulfillType || ''; }
   function initDraft(w) {
     return {
       content: w ? (w.content || '') : '',
@@ -9170,11 +9201,12 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       place: w ? (w.place || '') : '',
       temple: w ? (w.templeName || '') : '',
       buddha: w ? (w.buddha || '') : '',
-      plan: w && w.planDate ? w.planDate : ''
+      plan: w && w.planDate ? w.planDate : '',
+      fulfillText: fulfillTextOf(w)
     };
   }
 
-  var FIELDS = { fContent: 'content', fWhen: 'when', fPlace: 'place', fTemple: 'temple', fBuddha: 'buddha', fPlan: 'plan' };
+  var FIELDS = { fContent: 'content', fWhen: 'when', fPlace: 'place', fTemple: 'temple', fBuddha: 'buddha', fPlan: 'plan', fFulfill: 'fulfillText' };
 
   function readDraft() {
     if (!draft || !host) return;
@@ -9239,6 +9271,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     var templeName = (host.querySelector('#fTemple').value || '').trim().slice(0, 40);
     var buddha = (host.querySelector('#fBuddha').value || '').trim().slice(0, 20);
     var plan = host.querySelector('#fPlan').value || '';
+    var fulfillText = ((host.querySelector('#fFulfill') || {}).value || '').trim().slice(0, 60);
     if (plan && !/^\d{4}-\d{2}-\d{2}$/.test(plan)) plan = '';
     var nowTs = Date.now();
     var items = SY.store.get('wishes').items || [];
@@ -9257,7 +9290,8 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
         place: place,
         toWall: toWall,
         planDate: plan,
-        fulfillType: fulfill,
+        fulfillType: fulfillText || fulfill,
+        fulfillText: fulfillText,
         createdAt: when,
         updatedAt: nowTs,
         fulfilled: false,
@@ -9275,7 +9309,8 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       w.place = place;
       w.toWall = toWall;
       w.planDate = plan;
-      w.fulfillType = fulfill;
+      w.fulfillType = fulfillText || fulfill;
+      w.fulfillText = fulfillText;
       w.createdAt = when;
       w.updatedAt = nowTs;
     }
@@ -9444,7 +9479,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       kv('寺庙', w.templeName || '未填写') +
       kv('佛像', w.buddha || '未填写') +
       kv('计划还愿时间', w.planDate || '未定') +
-      kv('还愿形式', LABEL[w.fulfillType] || '未定') +
+      kv('还愿形式', w.fulfillText || LABEL[w.fulfillType] || w.fulfillType || '未定') +
       (w.fulfilled ? kv('达成时间', U.fmtDateTime(w.fulfilledAt)) : '') +
       (w.updatedAt && w.updatedAt !== w.createdAt ? kv('最近修改', U.fmtDateTime(w.updatedAt)) : '') +
       '</div>';
