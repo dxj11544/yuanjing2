@@ -2997,7 +2997,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     settings: {
       def: function () {
         return {
-          musicOn: true, trackId: 'incense', volume: 0.4, sfxOn: true,
+          musicOn: false, musicOptIn: false, trackId: 'incense', volume: 0.4, sfxOn: true,
           theme: 'system', skin: 'plain', reduceMotion: false, ownedSkins: ['plain']
         };
       },
@@ -3011,7 +3011,8 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
         var theme = ['system', 'light', 'dark'].indexOf(o.theme) >= 0 ? o.theme : 'system';
         var skin = ['plain', 'lotus', 'cloud'].indexOf(o.skin) >= 0 ? o.skin : 'plain';
         return {
-          musicOn: bool(o.musicOn, true),
+          musicOn: o.musicOptIn === true ? bool(o.musicOn, false) : false,
+          musicOptIn: o.musicOptIn === true,
           trackId: okTrack ? trackId : 'incense',
           volume: num(o.volume, 0.4, 0, 1),
           sfxOn: bool(o.sfxOn, true),
@@ -5071,6 +5072,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   function setMusicOn(on) {
     var s = settings();
     s.musicOn = !!on;
+    if (on) s.musicOptIn = true;
     SY.store.set('settings', s);
     if (on) play(s.trackId);
     else stop();
@@ -5157,17 +5159,10 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     osc.start(t0); osc.stop(t0 + dur + 0.02);
   }
 
-  /* 静坐开始：用户点击本身即手势，直接把音乐放起来 */
+  /* 静坐开始：音乐默认关，只有用户此前主动打开过才播放 */
   function playForSit(trackId) {
     var s = settings();
-    if (!s.musicOn) {
-      s.musicOn = true;
-      SY.store.set('settings', s);
-      /* 静坐自动起音乐同样要同步顶栏开关 */
-      try {
-        document.dispatchEvent(new CustomEvent('sy:music', { detail: { on: true } }));
-      } catch (e) { }
-    }
+    if (!s.musicOn) return false;
     return play(trackId || s.trackId);
   }
 
@@ -8019,13 +8014,13 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       '<button type="button" class="btn btn-block mt-4" data-act="start">开始静坐</button>' +
       '<div class="v2-now-row mt-3">' +
       '<span class="v2-now-label">' + U.icon('music') + '背景音乐</span>' +
-      '<button type="button" class="v2-now-btn" data-act="music">' + U.esc(trackName()) + ' · 更换</button>' +
+      '<button type="button" class="v2-now-btn" data-act="music">' + U.esc(SY.store.get('settings').musicOn ? trackName() + ' · 更换' : '已关闭 · 选择打开') + '</button>' +
       '</div>' +
       '<div class="v2-now-row mt-3">' +
       '<span class="v2-now-label">' + U.icon('lotus') + '静坐背景</span>' +
       '<button type="button" class="v2-now-btn" data-act="bg">' + U.esc(bgName()) + ' · 更换</button>' +
       '</div>' +
-      '<p class="t-xs muted mt-2">开始后会直接放起音乐，可以随时更换。</p>' +
+      '<p class="t-xs muted mt-2">音乐默认关闭，想听时点上面选一首。</p>' +
       '</div>' +
       (lastEnd ? endHtml(lastEnd) : '') +
       '<div class="card v2-card mt-3">' +
@@ -8047,12 +8042,12 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   function sitHtml() {
     return '<div class="v2-sit">' +
       '<div class="v2-sit-tools">' +
-      '<div class="v2-now-playing"><span class="v2-np-label">正在播放</span>' +
-      '<b id="nowTrack">' + U.esc(trackName()) + '</b></div>' +
+      '<div class="v2-now-playing"><span class="v2-np-label">' + (SY.store.get('settings').musicOn ? '正在播放' : '背景音乐') + '</span>' +
+      '<b id="nowTrack">' + U.esc(SY.store.get('settings').musicOn ? trackName() : '已关闭') + '</b></div>' +
       '<div class="v2-sit-tools-r">' +
       '<button type="button" class="v2-bg-btn" data-act="bg">' + U.icon('lotus') +
       '<span>背景 · ' + U.esc(bgName()) + '</span></button>' +
-      '<button type="button" class="v2-music-btn" data-act="music">' + U.icon('music') + '更换音乐</button>' +
+      '<button type="button" class="v2-music-btn" data-act="music">' + U.icon('music') + (SY.store.get('settings').musicOn ? '更换音乐' : '选择音乐') + '</button>' +
       '</div>' +
       '</div>' +
       calmTopHtml() +
@@ -8116,7 +8111,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     var s = SY.store.get('settings');
     var rows = '';
     SY.audio.tracks().forEach(function (t, idx) {
-      var on = cur && cur.id === t.id;
+      var on = s.musicOn && cur && cur.id === t.id;
       rows += '<button type="button" class="v2-track' + (on ? ' is-on' : '') + '" data-track="' + U.esc(t.id) + '">' +
         '<span class="v2-track-name">' + U.esc(t.name) + '</span>' +
         '<span class="v2-track-idx">曲目 ' + (idx + 1) + '</span>' +
@@ -8242,13 +8237,14 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     running = true;
     startedAt = Date.now();
     paint();
-    SY.audio.playForSit();
-    U.toast('音乐已起：' + trackName());
+    if (SY.audio.playForSit()) U.toast('音乐已起：' + trackName());
+    else U.toast('静坐开始');
     timer = setInterval(tick, 1000);
   }
 
   function chooseTrack(id) {
     SY.audio.setTrack(id);
+    if (!SY.store.get('settings').musicOn) SY.audio.setMusicOn(true);
     if (!SY.audio.isPlaying()) SY.audio.playForSit(id);
     panelOpen = false;
     panelKind = '';
