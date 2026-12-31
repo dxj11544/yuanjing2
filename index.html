@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FDFBF7">
-<title>愿静2.0 · 每天一分钟，给自己上一炷香</title>
+<title>愿静2.0 · 每日一炷香，所愿皆安</title>
 <style>
 /* 寺院 · 一炷香的时间 —— 样式表（变量、组件、页面、动效、响应式） */
 :root{
@@ -11161,7 +11161,7 @@ function injectHome(){
   var hero=document.createElement('div');hero.className='yj-hero';
   var st=streakInfo();
   hero.innerHTML='<div class="yj-seal">愿静</div><div class="yj-sub" style="margin-top:10px">愿静2.0</div>'+
-    '<div class="yj-slogan">每天一分钟，给自己上一炷香</div>'+
+    '<div class="yj-slogan">每日一炷香，所愿皆安</div>'+
     '<div class="yj-sub">静 心 仪 式 · 心 愿 记 录</div>'+
     '<div class="yj-daily"><div class="yj-daily-tag">今 日 寄 语</div><p>'+quote()+'</p>'+
     (st>0?'<div class="yj-streak">已连续静心 '+st+' 天 · 断一天也没关系，明天继续就好</div>':'<div class="yj-streak">从今天开始，攒属于你的静心天数</div>')+'</div>'+
@@ -11400,7 +11400,7 @@ function showShareCard(text){
   x.fillText('愿',0,-4);x.fillText('静',0,40);x.restore();
   /* 卡面落款 */
   x.font='24px sans-serif';x.fillStyle='rgba(243,234,216,.5)';
-  x.fillText('每天一分钟，给自己上一炷香',450,1150);
+  x.fillText('每日一炷香，所愿皆安',450,1150);
   var qr=new Image();
   qr.onload=function(){
     x.fillStyle='#FDF6EC';roundRect(x,64,966,132,132,10);x.fill();
