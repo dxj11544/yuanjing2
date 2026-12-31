@@ -7038,26 +7038,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   }
 
   function paint() {
-    var t = SY.app.nowTemple();
-    var heat = topOf('heat');
-    var heatSub = heat ? ('榜首 · ' + heat.name) : U.esc(C.rankPeriod);
-    var heatAria = heat ? ('榜首 ' + heat.name + ' 热度 ' + (heat.score || 0)) : U.esc(C.rankPeriod);
     var html = '';
-
-    /* 顶部一排两个入口：左边换寺院，右边香火热度榜，点按直达榜单页 */
-    html += '<div class="home-top">' +
-      '<button type="button" class="temple-chip is-chip" data-go="#/temples" aria-label="当前寺院，点这里换一座">' +
-      '<span class="chip-ico">' + U.icon('gate') + '</span>' +
-      '<span class="chip-txt"><span class="chip-name">' + U.esc(t ? t.name : '还没有选寺院') + '</span>' +
-      '<span class="chip-sub">' + U.esc(t ? (t.province + ' · ' + t.city) : '点这里挑一座') + '</span></span>' +
-      '<span class="chev">' + U.icon('chevron') + '</span></button>' +
-      '<button type="button" class="temple-chip is-chip is-rank-chip" data-go="#/rank/heat"' +
-      ' aria-label="' + U.esc(C.rankHeat) + '，' + U.esc(heatAria) + '，点这里查看完整榜单">' +
-      '<span class="chip-ico chip-ico-rank">' + U.icon('incense') + '</span>' +
-      '<span class="chip-txt"><span class="chip-name">' + U.esc(C.rankHeat) + '</span>' +
-      '<span class="chip-sub">' + U.esc(heatSub) + '</span></span>' +
-      '<span class="chev">' + U.icon('chevron') + '</span></button>' +
-      '</div>';
 
     html += '<p class="home-quote mt-4">' + U.esc(quoteOf()) + '</p>';
 
@@ -7470,7 +7451,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     return '<div class="' + cls + '" id="stage" style="--p:0">' +
       '<div class="v2-stage-glow"></div>' +
       '<div class="v2-stage-inner">' +
-      '<div class="v2-temple">' + U.esc(t ? t.name : '寺院') + '</div>' +
+      '<button type="button" class="v2-temple" data-go="#/temples" aria-label="当前寺院，点这里换一座" style="background:none;border:none;cursor:pointer;font:inherit;color:inherit;padding:6px 10px;min-height:44px">' + U.esc(t ? t.name : '选一座寺院') + ' ›</button>' +
       buddhaHtml() +
       '<button type="button" class="v3-buddha-switch" data-act="buddha" aria-label="换一个背景">' +
       U.icon('lotus') + '<span>供奉</span></button>' +
@@ -8626,11 +8607,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       '</section>';
   }
   function paintPresence() {
-    var card = host && host.querySelector('#presenceCard');
-    if (!card) return;
-    var tmp = document.createElement('div');
-    tmp.innerHTML = presenceBlock();
-    card.outerHTML = tmp.firstChild.outerHTML;
+    if (!host) return;
     var cnt = host.querySelector('#roomCount');
     if (cnt) cnt.textContent = presencePeople.length + ' 人';
     var st = host.querySelector('#roomStatus');
@@ -8767,7 +8744,6 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       toolsBlock() +
       '</div></div>' +
       calmHtml() +
-      presenceBlock() +
       chatBlock() +
       ctrlBlock() +
       '<p class="t-xs muted mt-4">' + U.esc(C.r_room) + '</p>' +
@@ -11328,14 +11304,11 @@ function injectHome(){
   if(view.querySelector('.yj-hero'))return;
   var hero=document.createElement('div');hero.className='yj-hero';
   var st=streakInfo();
-  hero.innerHTML='<div class="yj-brand"><div class="yj-seal">愿静</div><div><div class="yj-name">愿静2.0</div>'+
+  hero.innerHTML='<div class="yj-brand"><div class="yj-seal">愿静</div><div><div class="yj-name">每日一炷香，所愿皆安</div>'+
     '<div class="yj-sub">静心仪式 · 心愿记录</div></div></div>'+
-    '<div class="yj-slogan">每日一炷香，所愿皆安</div>'+
     '<div class="yj-daily"><div class="yj-daily-tag">今 日 寄 语</div><p>'+quote()+'</p>'+
-    (st>0?'<div class="yj-streak">已连续静心 '+st+' 天 · 断一天也没关系，明天继续就好</div>':'<div class="yj-streak">从今天开始，攒属于你的静心天数</div>')+'</div>'+
-    '<button class="yj-bigbtn" id="yjStart">开始今日仪式<small>选香 · 点燃 · 敬香 · 安放 · 许愿</small></button>';
+    (st>0?'<div class="yj-streak">已连续静心 '+st+' 天 · 断一天也没关系，明天继续就好</div>':'<div class="yj-streak">从今天开始，攒属于你的静心天数</div>')+'</div>';
   view.insertBefore(hero,view.firstChild);
-  $('yjStart').addEventListener('click',function(){try{sessionStorage.setItem('yjRitualFlow','1')}catch(e){} location.hash='#/incense';});
 }
 new MutationObserver(function(){injectHome()}).observe(document.body,{childList:true,subtree:true});
 window.addEventListener('hashchange',function(){setTimeout(injectHome,60)});
