@@ -2498,7 +2498,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
 }
 
 
-/* 真人同席 Presence */
+/* 同席 Presence */
 .presence-card{margin:14px 0;padding:14px;border:1px solid var(--c-line-soft,#e5dccb);border-radius:18px;background:rgba(255,252,245,.72);backdrop-filter:blur(6px)}
 .presence-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .presence-title{font-weight:700}
@@ -2893,7 +2893,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     r_rankHeat: '按最近 7 天站内的上香、静坐、愿望、共修和公开心愿次数统计，加上寺院本身的基线。它代表这里有多热闹，不代表任何效果。',
     r_rankFulfill: '按站内标记为已达成的愿望数量统计。它只是一个数字，不说明任何寺院更灵。',
     r_room: '房间里的其他人是同一时间在静坐的人。你们不需要说话，坐完各自离开。',
-    m_room: '真人同席通过 Supabase Presence 实时同步；下方蒲团同席为本地模拟演示，已明确标注。',
+    m_room: '离开房间后自动消失。',
     m_rank: '当前版本的榜单基于本机记录与固定基线计算，不代表真实全站数据。',
     m_asset: '页面插画为程序生成的示意图，非真实场所照片。',
     m_license: '背景音乐来自 Kevin MacLeod（incompetech.com），许可协议为 Creative Commons Attribution 4.0 International License。本站对音频未作实质改动，仅按页面需要调整播放音量与播放时机。',
@@ -8554,9 +8554,8 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
 
   function statusText() {
     if (sitting) return '正在共修 · ' + fmt(elapsed);
-    var used = SY.domain.rooms.occupiedCount(roomId, Date.now());
-    if (used <= 1) return C.k_roomAlone;
-    return '此刻有 ' + used + ' 人在坐';
+    if (presenceState === 'online' && presencePeople.length > 1) return '此刻有 ' + presencePeople.length + ' 人在坐';
+    return C.k_roomAlone;
   }
 
   function fmt(sec) {
@@ -8621,15 +8620,14 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
       var avatar = (SY.avatar && SY.avatar.html) ? SY.avatar.html(person.avatarId || '') : '';
       return '<div class="presence-person">' + avatar + '<span>' + U.esc(nick) + (person.isMe ? '（我）' : '') + '</span></div>';
     }).join('');
-    var status = presenceState === 'online' ? ('真人同席 ' + presencePeople.length + ' 人') :
-      (presenceState === 'offline' ? '真人同席暂未连上' : '正在连接真人同席…');
+    var status = presenceState === 'online' ? (presencePeople.length + ' 人在坐') :
+      (presenceState === 'offline' ? '暂时连不上' : '正在连接…');
     var body = people ? '<div class="presence-list">' + people + '</div>' :
-      '<div class="presence-empty">' + (presenceState === 'offline' ? '后端暂时连不上，下方为模拟演示同席。' : '暂时只有你，稍等同行者。') + '</div>';
-    return '<section class="presence-card" id="presenceCard" aria-label="真人同席">' +
-      '<div class="presence-head"><span class="presence-title">真人同席</span><span class="presence-status">' + U.esc(status) + '</span></div>' +
+      '<div class="presence-empty">' + (presenceState === 'offline' ? '稍后再来看看。' : '暂时只有你，稍等同行者。') + '</div>';
+    return '<section class="presence-card" id="presenceCard" aria-label="同席">' +
+      '<div class="presence-head"><span class="presence-status">' + U.esc(status) + '</span></div>' +
       body +
-      '<p class="presence-note">只同步昵称与头像标识，不传心愿内容；离开房间后自动消失。</p>' +
-      '</section><div class="sim-label">模拟演示同席（本地生成，非真人）</div>';
+      '</section>';
   }
   function paintPresence() {
     var card = host && host.querySelector('#presenceCard');
@@ -8637,6 +8635,10 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
     var tmp = document.createElement('div');
     tmp.innerHTML = presenceBlock();
     card.outerHTML = tmp.firstChild.outerHTML;
+    var cnt = host.querySelector('#roomCount');
+    if (cnt) cnt.textContent = presencePeople.length + ' 人';
+    var st = host.querySelector('#roomStatus');
+    if (st && !sitting) st.textContent = statusText();
     if (typeof paintChat === 'function') paintChat();
   }
   function stopPresence() {
@@ -8756,41 +8758,34 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
   }
 
   function paint() {
-    var used = SY.domain.rooms.occupiedCount(roomId, Date.now());
-    var full = SY.domain.rooms.isFull(roomId, Date.now());
+    var used = presencePeople.length;
     host.innerHTML =
       '<div class="room-hero">' +
       '<div class="h2 room-hero-title">' + U.esc(room.name) + '</div>' +
       '<div class="room-hero-line">' +
       '<div class="room-hero-meta">' +
       '<span class="t-sm muted room-hero-desc">' + U.esc(room.desc) + '</span>' +
-      '<span class="room-hero-sub"><span class="tag">' + used + '/9</span>' +
+      '<span class="room-hero-sub"><span class="tag" id="roomCount">' + used + ' 人</span>' +
       '<span class="t-sm muted" id="roomStatus">' + U.esc(statusText()) + '</span></span>' +
       '</div>' +
       toolsBlock() +
       '</div></div>' +
       calmHtml() +
       presenceBlock() +
-      seatsBlock() +
       chatBlock() +
-      '<p class="t-xs muted center room-seat-hint">' + U.esc(full ? C.k_roomFull : C.seatHint) + '</p>' +
       ctrlBlock() +
       '<p class="t-xs muted mt-4">' + U.esc(C.r_room) + '</p>' +
-      '<p class="t-xs muted mt-1">' + U.esc(C.m_room) + '</p>' +
       (panelOpen ? bgPanelHtml() : '');
   }
 
   function refreshSeats() {
-    var box = host && host.querySelector('.room-seats');
-    if (box) box.outerHTML = seatsBlock();
     var st = host && host.querySelector('#roomStatus');
     if (st) st.textContent = statusText();
   }
 
   function startSit() {
     if (!SY.domain.rooms.mySeat() || SY.domain.rooms.mySeat().roomId !== roomId) {
-      U.toast('先点一个空蒲团坐下');
-      return;
+      SY.domain.rooms.enter(roomId);
     }
     SY.domain.rooms.sessionStart(roomId, pickMin * 60000);
     sitting = true;
@@ -11238,20 +11233,19 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
 <!-- 愿静2.0 -->
 <style>
 /* 首页聚焦 */
-.yj-hero{text-align:center;padding:28px 12px 6px}
-.yj-seal{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:10px;background:#B03A2E;color:#FDF6EC;font-family:"Songti SC","STSong",serif;font-size:20px;font-weight:700;letter-spacing:.18em;writing-mode:vertical-rl;box-shadow:0 6px 18px rgba(176,58,46,.35);transform:rotate(-2deg)}
-.yj-slogan{font-family:"Songti SC","STSong",serif;font-size:27px;font-weight:700;letter-spacing:.14em;margin:16px 0 6px;color:var(--c-text)}
-.yj-sub{font-size:13px;color:var(--c-text-2);letter-spacing:.22em}
-.yj-daily{margin:18px auto 4px;max-width:420px;padding:14px 18px;border:1px solid var(--c-line);border-radius:16px;background:linear-gradient(160deg,var(--c-surface),var(--c-bg-2));box-shadow:var(--sh-card)}
+.yj-hero{text-align:left;padding:18px 2px 4px;max-width:560px;margin:0 auto;box-sizing:border-box}
+.yj-brand{display:flex;align-items:center;gap:14px}
+.yj-seal{flex:none;display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:10px;background:#B03A2E;color:#FDF6EC;font-family:"Songti SC","STSong",serif;font-size:19px;font-weight:700;letter-spacing:.18em;writing-mode:vertical-rl;box-shadow:0 6px 18px rgba(176,58,46,.35);transform:rotate(-2deg)}
+.yj-name{font-family:"Songti SC","STSong",serif;font-size:20px;font-weight:700;letter-spacing:.16em;color:var(--c-text);line-height:1.3}
+.yj-slogan{font-family:"Songti SC","STSong",serif;font-size:clamp(22px,6.4vw,28px);font-weight:700;letter-spacing:.08em;margin:18px 0 4px;color:var(--c-text);line-height:1.45}
+.yj-sub{font-size:12px;color:var(--c-text-2);letter-spacing:.2em;margin-top:3px}
+.yj-daily{margin:16px 0 4px;padding:14px 16px;border:1px solid var(--c-line);border-radius:16px;background:linear-gradient(160deg,var(--c-surface),var(--c-bg-2));box-shadow:var(--sh-card);box-sizing:border-box}
 .yj-daily .yj-daily-tag{font-size:11px;letter-spacing:.34em;color:#B03A2E}
 .yj-daily p{font-family:"Songti SC","STSong",serif;font-size:16px;line-height:1.8;margin:6px 0 2px;color:var(--c-text)}
 .yj-streak{font-size:12px;color:var(--c-text-2);margin-top:8px;letter-spacing:.12em}
-.yj-bigbtn{display:block;width:100%;max-width:420px;margin:20px auto 10px;padding:18px;border:none;border-radius:18px;background:linear-gradient(150deg,#C0453A,#9E3429);color:#FFF7EA;font-size:19px;font-weight:700;letter-spacing:.3em;cursor:pointer;box-shadow:0 12px 28px rgba(176,58,46,.38);transition:transform .25s var(--ease),box-shadow .25s}
+.yj-bigbtn{display:block;width:100%;min-height:64px;margin:18px 0 8px;padding:16px 12px;border:none;border-radius:18px;background:linear-gradient(150deg,#C0453A,#9E3429);color:#FFF7EA;font-size:19px;font-weight:700;letter-spacing:.24em;cursor:pointer;box-shadow:0 12px 28px rgba(176,58,46,.38);transition:transform .25s var(--ease),box-shadow .25s;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .yj-bigbtn:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(176,58,46,.45)}
 .yj-bigbtn small{display:block;font-size:11px;font-weight:400;letter-spacing:.24em;opacity:.85;margin-top:5px}
-.yj-secondary{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px auto 2px}
-.yj-secondary button{padding:9px 18px;border-radius:999px;border:1px solid var(--c-line);background:var(--c-surface);color:var(--c-text-2);font-size:13px;letter-spacing:.14em;cursor:pointer}
-.yj-note{text-align:center;font-size:11px;color:var(--c-text-3);margin-top:14px;letter-spacing:.1em;line-height:1.9}
 /* 上香全屏沉浸层 */
 #yjRitual{position:fixed;inset:0;z-index:200;display:none;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#2E3A3A 0%,#1C2424 46%,#10161A 100%);color:#F3EAD8;font-family:"Songti SC","STSong",serif}
 #yjRitual.on{display:block}
@@ -11286,7 +11280,7 @@ html[data-reduce="1"] .home-shrine-box.is-lit:not(.is-out) .home-scene-dot{anima
 .yj-share-actions button,.yj-share-actions a{flex:1;padding:14px;border-radius:14px;font-size:15px;letter-spacing:.18em;cursor:pointer;text-decoration:none;text-align:center;border:none}
 .yj-share-dl{background:linear-gradient(150deg,#C0453A,#9E3429);color:#FFF7EA;font-weight:700}
 .yj-share-close{background:rgba(255,255,255,.12);color:#F3EAD8;border:1px solid rgba(255,255,255,.25)!important}
-@media (max-width:420px){.yj-slogan{font-size:23px}.yj-ritual-title{font-size:25px}.yj-kind{width:84px}}
+@media (max-width:420px){.yj-hero{padding-top:12px}.yj-seal{width:46px;height:46px;font-size:18px}.yj-daily{padding:13px 15px}.yj-daily p{font-size:15px}.yj-bigbtn{font-size:18px;letter-spacing:.2em}.yj-ritual-title{font-size:25px}.yj-kind{width:84px}}
 </style>
 
 <div id="yjRitual" role="dialog" aria-label="今日仪式">
@@ -11338,23 +11332,14 @@ function injectHome(){
   if(view.querySelector('.yj-hero'))return;
   var hero=document.createElement('div');hero.className='yj-hero';
   var st=streakInfo();
-  hero.innerHTML='<div class="yj-seal">愿静</div><div class="yj-sub" style="margin-top:10px">愿静2.0</div>'+
+  hero.innerHTML='<div class="yj-brand"><div class="yj-seal">愿静</div><div><div class="yj-name">愿静2.0</div>'+
+    '<div class="yj-sub">静心仪式 · 心愿记录</div></div></div>'+
     '<div class="yj-slogan">每日一炷香，所愿皆安</div>'+
-    '<div class="yj-sub">静 心 仪 式 · 心 愿 记 录</div>'+
     '<div class="yj-daily"><div class="yj-daily-tag">今 日 寄 语</div><p>'+quote()+'</p>'+
     (st>0?'<div class="yj-streak">已连续静心 '+st+' 天 · 断一天也没关系，明天继续就好</div>':'<div class="yj-streak">从今天开始，攒属于你的静心天数</div>')+'</div>'+
-    '<button class="yj-bigbtn" id="yjStart">开始今日仪式<small>选香 · 点燃 · 敬香 · 安放 · 许愿</small></button>'+
-    '<div class="yj-secondary">'+
-    '<button data-yj-go="#/wishes/new">写心愿</button>'+
-    '<button data-yj-go="#/meditate">静坐</button>'+
-    '<button data-yj-go="#/wall">心愿墙</button>'+
-    '<button data-yj-go="#/me/checkin">签到积分</button></div>'+
-    '<div class="yj-note">无需注册，进门即仪式 · 共修同席与墙上心愿含本地模拟演示，已明确标注</div>';
+    '<button class="yj-bigbtn" id="yjStart">开始今日仪式<small>选香 · 点燃 · 敬香 · 安放 · 许愿</small></button>';
   view.insertBefore(hero,view.firstChild);
   $('yjStart').addEventListener('click',function(){try{sessionStorage.setItem('yjRitualFlow','1')}catch(e){} location.hash='#/incense';});
-  hero.querySelectorAll('[data-yj-go]').forEach(function(b){
-    b.addEventListener('click',function(){location.hash=b.getAttribute('data-yj-go')});
-  });
 }
 new MutationObserver(function(){injectHome()}).observe(document.body,{childList:true,subtree:true});
 window.addEventListener('hashchange',function(){setTimeout(injectHome,60)});
